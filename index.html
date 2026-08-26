@@ -482,10 +482,7 @@
     overflow:hidden;
     box-shadow:0 10px 26px -12px rgba(90,31,39,0.4);
     background:#000;
-    opacity:0;
-    transition:opacity .35s ease;
   }
-  .bts-video-wrap.ready{ opacity:1; }
   .bts-video-wrap video{
     position:absolute;
     top:0; left:0;
@@ -501,63 +498,8 @@
     font-style:italic;
     font-size:16px;
     color:var(--wine-deep);
-    opacity:0;
-    transition:opacity .35s ease;
   }
-  .bts-caption.ready{ opacity:1; }
 
-  /* loading screen shown behind the scenes while the drive video buffers */
-  .bts-loading{
-    position:relative;
-    width:100%;
-    max-width:340px;
-    aspect-ratio: 1 / 1;
-    margin:0 auto;
-    background:transparent;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    justify-content:center;
-    gap:18px;
-  }
-  .bts-loading.hide{ display:none; }
-  .bts-ring-wrap{
-    position:relative;
-    width:120px;
-    height:120px;
-  }
-  .bts-ring{
-    width:100%;
-    height:100%;
-    border-radius:50%;
-    background:conic-gradient(var(--wine) 0%, rgba(90,31,39,0.15) 0%);
-    transition:background .12s linear;
-  }
-  .bts-ring-inner{
-    position:absolute;
-    top:50%; left:50%;
-    transform:translate(-50%,-50%);
-    width:78%;
-    height:78%;
-    border-radius:50%;
-    background:#fdf3ea;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-  }
-  .bts-percent{
-    font-family:'Fraunces', serif;
-    font-weight:600;
-    color:var(--wine-deep);
-    font-size:20px;
-  }
-  .bts-loading-caption{
-    font-family:'Fraunces', serif;
-    font-style:italic;
-    color:var(--wine-deep);
-    opacity:.75;
-    font-size:15px;
-  }
   .bts-card .modal-close{
     top:12px; right:12px;
     background:#fff;
@@ -1465,15 +1407,6 @@ Ye videos record karne mai sabhi ne boht mehnat ki hai baby 😭😭 Like idk in
 <div class="modal-overlay" id="btsModalOverlay">
   <div class="modal-box bts-card">
     <button class="modal-close" onclick="closeBTS()">✕</button>
-    <div class="bts-loading" id="btsLoading">
-      <div class="bts-ring-wrap">
-        <div class="bts-ring" id="btsRing"></div>
-        <div class="bts-ring-inner">
-          <span class="bts-percent" id="btsPercent">0%</span>
-        </div>
-      </div>
-      <p class="bts-loading-caption">loading the moment...</p>
-    </div>
     <div class="bts-video-wrap" id="btsVideoWrap">
       <!--
         Replace the src below with the direct path to your video file
@@ -1502,71 +1435,24 @@ Ye videos record karne mai sabhi ne boht mehnat ki hai baby 😭😭 Like idk in
     document.body.appendChild(p);
   }
 
-  let btsTimer = null;
-
   function openBTS(){
     document.getElementById('btsModalOverlay').classList.add('show');
 
-    const loading = document.getElementById('btsLoading');
-    const wrap = document.getElementById('btsVideoWrap');
-    const caption = document.getElementById('btsCaption');
-    const ring = document.getElementById('btsRing');
-    const percent = document.getElementById('btsPercent');
     const video = document.getElementById('btsVideo');
 
-    // reset to loading state every time it's opened
-    clearInterval(btsTimer);
-    loading.classList.remove('hide');
-    wrap.classList.remove('ready');
-    caption.classList.remove('ready');
-    ring.style.background = 'conic-gradient(var(--wine) 0%, rgba(90,31,39,0.15) 0%)';
-    percent.textContent = '0%';
-
-    function setPct(pct){
-      ring.style.background = `conic-gradient(var(--wine) ${pct}%, rgba(90,31,39,0.15) ${pct}%)`;
-      percent.textContent = pct+'%';
-    }
-
-    function reveal(){
-      clearInterval(btsTimer);
-      setPct(100);
-      loading.classList.add('hide');
-      wrap.classList.add('ready');
-      caption.classList.add('ready');
-      video.play().catch(()=>{});
-    }
-
-    // real readiness check: the moment the video can actually play
-    // through smoothly, we reveal it — no more waiting on a guess
-    video.oncanplaythrough = reveal;
-
-    // start the real video loading in the background right away
+    // load and play immediately — no loading screen, just the video
     video.src = video.dataset.src;
     video.load();
-
-    // visual progress climbs toward ~92% over 10s while we wait for
-    // the real canplaythrough event; if the video is ready sooner,
-    // oncanplaythrough above fires first and reveals immediately.
-    // if it takes longer, the ring just holds near the top instead
-    // of lying about being finished.
-    const duration = 10000;
-    const start = Date.now();
-    btsTimer = setInterval(()=>{
-      const elapsed = Date.now() - start;
-      const pct = Math.min(92, Math.round((elapsed/duration)*92));
-      setPct(pct);
-    }, 120);
+    video.play().catch(()=>{});
   }
 
   function closeBTS(){
     document.getElementById('btsModalOverlay').classList.remove('show');
-    clearInterval(btsTimer);
     const video = document.getElementById('btsVideo');
-    video.oncanplaythrough = null;
     video.pause();
     video.currentTime = 0;
     video.removeAttribute('src');
-    video.load(); // fully stop buffering; forces a fresh load+loading screen next open
+    video.load(); // fully stop buffering
   }
   document.getElementById('btsModalOverlay').addEventListener('click', (e)=>{
     if(e.target.id==='btsModalOverlay') closeBTS();
