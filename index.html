@@ -486,12 +486,14 @@
     transition:opacity .35s ease;
   }
   .bts-video-wrap.ready{ opacity:1; }
-  .bts-video-wrap iframe{
+  .bts-video-wrap video{
     position:absolute;
     top:0; left:0;
     width:100%; height:100%;
-    border:0;
+    object-fit:cover;
+    cursor:pointer;
   }
+  .bts-video-wrap video::-webkit-media-controls{ display:none !important; }
   .bts-caption{
     margin-top:16px;
     text-align:center;
@@ -1473,7 +1475,14 @@ Ye videos record karne mai sabhi ne boht mehnat ki hai baby 😭😭 Like idk in
       <p class="bts-loading-caption">loading the moment...</p>
     </div>
     <div class="bts-video-wrap" id="btsVideoWrap">
-      <iframe id="btsFrame" data-src="https://drive.google.com/file/d/1f4L0IM6NFljuwVuFFXKGUE6PN4KJCxtK/preview" src="" title="Behind the scene" allow="autoplay; fullscreen" allowfullscreen></iframe>
+      <!--
+        Replace the src below with the direct path to your video file
+        (e.g. upload bts.mp4 next to this index.html in your GitHub repo
+        and set src="bts.mp4"). A real <video> tag has zero Google Drive
+        UI on it — no scrub bar, no forward/rewind, no settings gear —
+        tapping it just plays/pauses.
+      -->
+      <video id="btsVideo" data-src="bts.mp4" playsinline preload="auto"></video>
     </div>
     <!-- edit this caption freely -->
     <p class="bts-caption" id="btsCaption">I LOBE UH DA MOST YAWLL..</p>
@@ -1503,7 +1512,7 @@ Ye videos record karne mai sabhi ne boht mehnat ki hai baby 😭😭 Like idk in
     const caption = document.getElementById('btsCaption');
     const ring = document.getElementById('btsRing');
     const percent = document.getElementById('btsPercent');
-    const frame = document.getElementById('btsFrame');
+    const video = document.getElementById('btsVideo');
 
     // reset to loading state every time it's opened
     clearInterval(btsTimer);
@@ -1513,34 +1522,60 @@ Ye videos record karne mai sabhi ne boht mehnat ki hai baby 😭😭 Like idk in
     ring.style.background = 'conic-gradient(var(--wine) 0%, rgba(90,31,39,0.15) 0%)';
     percent.textContent = '0%';
 
-    // start the drive video loading in the background right away
-    frame.src = frame.dataset.src;
+    function setPct(pct){
+      ring.style.background = `conic-gradient(var(--wine) ${pct}%, rgba(90,31,39,0.15) ${pct}%)`;
+      percent.textContent = pct+'%';
+    }
 
-    // fake 0-100% progress over a fixed 10s window while it buffers
+    function reveal(){
+      clearInterval(btsTimer);
+      setPct(100);
+      loading.classList.add('hide');
+      wrap.classList.add('ready');
+      caption.classList.add('ready');
+      video.play().catch(()=>{});
+    }
+
+    // real readiness check: the moment the video can actually play
+    // through smoothly, we reveal it — no more waiting on a guess
+    video.oncanplaythrough = reveal;
+
+    // start the real video loading in the background right away
+    video.src = video.dataset.src;
+    video.load();
+
+    // visual progress climbs toward ~92% over 10s while we wait for
+    // the real canplaythrough event; if the video is ready sooner,
+    // oncanplaythrough above fires first and reveals immediately.
+    // if it takes longer, the ring just holds near the top instead
+    // of lying about being finished.
     const duration = 10000;
     const start = Date.now();
     btsTimer = setInterval(()=>{
       const elapsed = Date.now() - start;
-      let pct = Math.min(100, Math.round((elapsed/duration)*100));
-      ring.style.background = `conic-gradient(var(--wine) ${pct}%, rgba(90,31,39,0.15) ${pct}%)`;
-      percent.textContent = pct+'%';
-      if(pct >= 100){
-        clearInterval(btsTimer);
-        loading.classList.add('hide');
-        wrap.classList.add('ready');
-        caption.classList.add('ready');
-      }
+      const pct = Math.min(92, Math.round((elapsed/duration)*92));
+      setPct(pct);
     }, 120);
   }
 
   function closeBTS(){
     document.getElementById('btsModalOverlay').classList.remove('show');
     clearInterval(btsTimer);
-    const frame = document.getElementById('btsFrame');
-    frame.src = ''; // stop playback and force a fresh load+loading screen next open
+    const video = document.getElementById('btsVideo');
+    video.oncanplaythrough = null;
+    video.pause();
+    video.currentTime = 0;
+    video.removeAttribute('src');
+    video.load(); // fully stop buffering; forces a fresh load+loading screen next open
   }
   document.getElementById('btsModalOverlay').addEventListener('click', (e)=>{
     if(e.target.id==='btsModalOverlay') closeBTS();
+  });
+  // tap the video itself to play/pause — no scrub bar, no forward/rewind, no settings
+  document.getElementById('btsVideo').addEventListener('click', (e)=>{
+    e.stopPropagation();
+    const video = e.currentTarget;
+    if(video.paused){ video.play().catch(()=>{}); } else { video.pause(); }
   });
 
   function openDadMessage(){
